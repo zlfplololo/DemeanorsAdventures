@@ -9,7 +9,7 @@ def pallete_swap(surf, old_c, new_c):
     surf.blit(nsurf, (0, 0))
     return nsurf
 
-def pallete_swap_multiple(surf, *args):
+def pallete_swap_multiple(surf, args):
     nsurf = surf.copy()
     for i in range(0, len(args)):
         nsurf = pallete_swap(nsurf, args[i][0], args[i][1])
@@ -62,7 +62,7 @@ gold = [((255, 0, 0), (251, 226, 54)), ((255, 0, 255), (251, 226, 54)), ((0, 0, 
 tools = mask_multiply(palette_swap_list(tools, gold), atools)
 fillin = transform.scale(image.load("SPT.png"), (250, 250))
 fillin2 = transform.scale(image.load("Sprite-test.png"), (250, 250))
-fillin2cp = pallete_swap_multiple(fillin2, ((0, 0, 0), (255, 0, 0)), ((255, 255, 255), (0, 0, 255)), ((126, 126, 126), (225, 0, 225)), ((63, 63, 63), (255, 0, 126)), ((189, 189, 189), (126, 0, 255)))
+fillin2cp = pallete_swap_multiple(fillin2, gold)
 fillincp = multiply_color(fillin, (255, 255, 255))
 
 CHANGE = USEREVENT + 1
@@ -80,7 +80,7 @@ while run:
         if e.type == CHANGE:
             if changee:
                 fillincp = multiply_color(fillin, (randint(100, 255), randint(100, 255), randint(100, 255)))
-                fillin2cp = pallete_swap_multiple(fillin2, ((0, 0, 0), (randint(0, 255), randint(0, 255), randint(0, 255))), ((255, 255, 255), (randint(0, 255), randint(0, 255), randint(0, 255))), ((126, 126, 126), (randint(0, 255), randint(0, 255), randint(0, 255))), ((63, 63, 63), (randint(0, 255), randint(0, 255), randint(0, 255))), ((189, 189, 189), (randint(0, 255), randint(0, 255), randint(0, 255))))
+                fillin2cp = pallete_swap_multiple(fillin2, [((0, 0, 0), (randint(0, 255), randint(0, 255), randint(0, 255))), ((255, 255, 255), (randint(0, 255), randint(0, 255), randint(0, 255))), ((126, 126, 126), (randint(0, 255), randint(0, 255), randint(0, 255))), ((63, 63, 63), (randint(0, 255), randint(0, 255), randint(0, 255))), ((189, 189, 189), (randint(0, 255), randint(0, 255), randint(0, 255)))])
         if e.type == KEYDOWN:
             if e.key == K_SPACE:
                 changee = not changee    

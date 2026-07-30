@@ -2,6 +2,8 @@
 from pygame import *
 from random import randint
 import json as js
+from re import *
+from zipfile import *
 
 init()
 window = display.set_mode((500, 500))
@@ -126,7 +128,7 @@ class Camera:
 
 class tilemap():
 	class block(hitbox):
-		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe):
+		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, mineable=False, requirements=None):
 			self.tilemapx = x * width
 			self.tilemapy = y * height
 			self.id = 0
@@ -136,6 +138,8 @@ class tilemap():
 			self.RDD = Rect(self.tilemapx, self.tilemapy+height, width if hitboxe else 0, 1 if hitboxe else 0)
 			super().__init__(self.tilemapx, self.tilemapy, width if hitboxe else 0, height if hitboxe else 0)
 			self.tiletexture = tilemap.frames[tilenumber]
+			self.minable = mineable
+			self.requirements = requirements #[tool, grade]
 
 		def update(self):
 			self.rect = Rect(self.tilemapx, self.tilemapy, self.width, self.height)
@@ -148,18 +152,17 @@ class tilemap():
 			sam.blitwith(self.tilemapx, self.tilemapy, self.tiletexture)
 
 	class door(block):
-		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, indexroomnew):
+		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, indexroomnew, mineable=False, requirements=None):
 			self.room = indexroomnew
-			super().__init__(x, y, width, height, tilemap, tilenumber, hitboxe)
+			super().__init__(x, y, width, height, tilemap, tilenumber, hitboxe, mineable, requirements)
 			self.id = 1
 
 		def activate(self, player):
-			global indexroom, camerax
+			global indexroom
 			indexroom = self.room
-			camerax = -camerax
 	
 	class ground(block):
-		def __init__(self, x, y, width, height, tilemap, tilenumbers, hitboxe, tilenumbercomp):
+		def __init__(self, x, y, width, height, tilemap, tilenumbers, hitboxe, tilenumbercomp, mineable=False, requirements=None):
 			self.id = 2
 			self.sprite = Surface((25, 25))
 			self.sprite.blit(tilenumbercomp[0][tilenumbers[0]], (0, 0))
@@ -167,7 +170,7 @@ class tilemap():
 			self.sprite.blit(tilenumbercomp[2][tilenumbers[2]], (0, 12))
 			self.sprite.blit(tilenumbercomp[3][tilenumbers[3]], (12, 12))
 			self.sprite = transform.scale(self.sprite, (width, height))
-			super().__init__(x, y, width, height, tilemap, 0, hitboxe)
+			super().__init__(x, y, width, height, tilemap, 0, hitboxe, mineable, requirements)
 		
 		def draw(self):
 			self.update()
@@ -376,7 +379,39 @@ def load(filename):
             data = f.read().replace("\n", "")
         return js.loads(data)
     except FileNotFoundError:
-        return [] 
+        return []
+
+def DictKV(dicte):
+    for i in dicte:
+        yield i, dicte[i]
+
+def openchar(name):
+    with ZipFile(f"animations/{name}.char", "r") as char:
+        with char.open("r.json") as r:
+            rules = js.loads(b''.join(r.readlines()))
+            sprites = {}
+            for i in list(filter(lambda x: match(r".+\.png", x), char.namelist())):
+                sprites[i.split(".")[0]] = image.load(char.open(i))
+        return rules, sprites
+def assemble(rules, state, frame, sprites):
+	canvas = Surface((rules["W"], rules["H"])).convert_alpha()
+	canvas.fill((0,0,0,1))
+	if type(rules["pos"][state]) != str:
+		for key,val in DictKV(rules["pos"][state][frame]):
+			canvas.blit(sprites[sub(r"(.*)\d+$",r"\1",key)], val)
+	else:
+		match rules["pos"][state].split(" ")[0]:
+			case "flip":
+				canvas = transform.flip(assemble(rules, rules["pos"][state].split(" ")[2], frame, sprites), rules["pos"][state].split(" ")[1] == "H", rules["pos"][state].split(" ")[1] == "V")
+	return canvas
+
+def asembleinfosheet(rules, state, sprites, tw, th):
+	if type(rules["pos"][state]) != str:
+		return [transform.scale(assemble(rules, state, i, sprites),(tw,th)) for i in range(len(rules["pos"][state]))]
+	else:
+		match rules["pos"][state].split(" ")[0]:
+			case "flip":
+				return [transform.scale(assemble(rules, state, i, sprites),(tw,th)) for i in range(len(rules["pos"][rules["pos"][state].split(" ")[2]]))]
 
 def unpause():
 	global ismenue, issettings
@@ -402,16 +437,16 @@ def stop():
 
 fps = 60
 ran = 1
-
+playerrules, playersprites = openchar("demeanor")
 player_infosheets = {
 	'sr': {'hitbox': [[9 * 3 + 3, 29 * 3], [9 * 3 + 3, 28 * 3]],
-	       "sprite": Spritesheet("animations/Demeanor_sr.png", 2, 1, 18, 30, 54, 90).frames},
+	       "sprite": asembleinfosheet(playerrules, "sr", playersprites, 54,90)},
 	'sl': {'hitbox': [[9 * 3+1, 29 * 3], [9 * 3+1, 28 * 3]],
-	       "sprite": Spritesheet("animations/Demeanor_sl.png", 2, 1, 18, 30, 54, 90).frames},
+	       "sprite": asembleinfosheet(playerrules, "sl", playersprites, 54,90)},
 	'wr': {'hitbox': [[9 * 3+3, 29 * 3], [9*3+3, 29 * 3], [9 * 3+3, 29 * 3], [9 * 3+3, 29 * 3]],
-	       "sprite": Spritesheet("animations/Demeanor_wr.png", 4, 1, 18, 30, 54, 90).frames},
+	       "sprite": asembleinfosheet(playerrules, "wr", playersprites, 54,90)},
 	'wl': {'hitbox': [[9 * 3+1, 29 * 3], [9*3+1, 29 * 3], [9 * 3+1, 29 * 3], [9 * 3+1, 29 * 3]],
-	       "sprite": Spritesheet("animations/Demeanor_wl.png", 4, 1, 18, 30, 54, 90).frames}
+	       "sprite": asembleinfosheet(playerrules, "wl", playersprites, 54,90)}
 }
 
 villager_infosheets = {
@@ -423,8 +458,8 @@ villager_infosheets = {
 
 player = Player(250, 250, player_infosheets['sr'], player_infosheets['sl'], player_infosheets['wr'],
 	            player_infosheets['wl'], 1)
-villager = NPC(250, 250, villager_infosheets['sr'], villager_infosheets['sl'], player_infosheets['wr'],
-	            player_infosheets['wl'], 1)
+villager = NPC(1412, 1767, villager_infosheets['sr'], villager_infosheets['sl'], player_infosheets['wr'],
+	            player_infosheets['wl'], 0)
 background = transform.scale(image.load("animations/sky.jpg"), (500, 500))
 cavebackgrounds = [[Surface(((15+1)*50, 2*50)), (7*50, 35*50)], [Surface((8*50, 50)), (11*50, 34*50)]]
 purplestonebackgrounds = [[Surface((10*50, 5*50)), (30*50, 30*50)]]
@@ -487,7 +522,7 @@ settingstextboxes = [
 
 settingsliders[0].setvalue(30)
 
-inventory = [41, None, None, None, None, None, None, None, None, None]
+inventory = [47, None, None, None, None, None, None, None, None, None]
 itemselected = 0
 names = [i.replace("⌂", " ") for i in open("item/liberte", 'r').read().replace("/ ", "⌂").split(" ")]
 Items = {i: [itemsprites[i], names[i]] for i in range(len(itemsprites))}
@@ -513,7 +548,7 @@ while ran:
 	for e in event.get():
 		if e.type == QUIT:
 			ran = 0
-		if e.type == MOUSEBUTTONDOWN and  getattr(e, "button", None) == 1:
+		if e.type == MOUSEBUTTONDOWN and  getattr(e, "button", None) in [1,2,3]:
 			if ismenue:
 				if not issettings:
 					for btn in menubuttons:
@@ -526,6 +561,13 @@ while ran:
 			else:
 				if menubuttonbutton.hovers():
 					menubuttonbutton.command()
+				if e.button == 3:
+					x, y = mouse.get_pos()
+					x = (x + sam["x"])//50
+					y = (y + sam["y"])//50
+					for i in rooms[indexroom]:
+						if x == i.tilemapx//50 and y == i.tilemapy//50:
+							pass
 		if e.type == MOUSEWHEEL:
 			if not ismenue:
 				if e.y > 0:
@@ -563,6 +605,8 @@ while ran:
 					itemselected = 8
 				if e.key == K_0:
 					itemselected = 9
+				if e.key == K_q:
+					print(player.x, player.y)
 			if e.key == K_ESCAPE:
 				ismenue = not ismenue
 				issettings = False
@@ -588,17 +632,20 @@ while ran:
 				texttodisplay = "Empty Slot"
 			text = fonte.render(texttodisplay, False, (255, 255, 255))
 			window.blit(text, (4, 30))
-		#maintextbox.draw("Ugh, where am i?", "Demeanor")
+		#ddmaintextbox.draw("Ugh, where am i?", "Demeanor")
 
 	if not ismenue:
 		player.incrementCounter(0.1)
 		player.move(2, rooms[indexroom])
+		if indexroom == 0:
+			villager.incrementCounter(0.1)
+			villager.Update(rooms[indexroom])
+	if indexroom == 0:
+		villager.draw(10, 10)
+	if not ismenue:
 		sam["x"] = player.x-250
 		sam["y"] = player.y-(253 if int(player.counter) % len(player.IShRN["hitbox"]) == 1 and (player.IShRN == player.sl or player.IShRN == player.sr) else 250)
-		villager.incrementCounter(0.1)
-		villager.Update(rooms[indexroom])
 	player.draw(10, 14)
-	villager.draw(10, 10)
 
 	if ismenue:
 		if not issettings:
