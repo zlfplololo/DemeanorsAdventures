@@ -128,7 +128,7 @@ class Camera:
 
 class tilemap():
 	class block(hitbox):
-		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, mineable=False, requirements=None):
+		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, mineable=False, tool=None, force = 0):
 			self.tilemapx = x * width
 			self.tilemapy = y * height
 			self.id = 0
@@ -139,7 +139,8 @@ class tilemap():
 			super().__init__(self.tilemapx, self.tilemapy, width if hitboxe else 0, height if hitboxe else 0)
 			self.tiletexture = tilemap.frames[tilenumber]
 			self.minable = mineable
-			self.requirements = requirements #[tool, grade]
+			self.tool = tool
+			self.force = force
 
 		def update(self):
 			self.rect = Rect(self.tilemapx, self.tilemapy, self.width, self.height)
@@ -148,13 +149,14 @@ class tilemap():
 			self.RDD = Rect(self.tilemapx, self.tilemapy+self.height, self.width if self.hitboxe else 0, 1 if self.hitboxe else 0)
 
 		def draw(self):
+			global sam
 			self.update()
 			sam.blitwith(self.tilemapx, self.tilemapy, self.tiletexture)
 
 	class door(block):
-		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, indexroomnew, mineable=False, requirements=None):
+		def __init__(self, x, y, width, height, tilemap, tilenumber, hitboxe, indexroomnew, mineable=False, tool=None, force=0):
 			self.room = indexroomnew
-			super().__init__(x, y, width, height, tilemap, tilenumber, hitboxe, mineable, requirements)
+			super().__init__(x, y, width, height, tilemap, tilenumber, hitboxe, mineable, tool, force=0)
 			self.id = 1
 
 		def activate(self, player):
@@ -162,7 +164,7 @@ class tilemap():
 			indexroom = self.room
 	
 	class ground(block):
-		def __init__(self, x, y, width, height, tilemap, tilenumbers, hitboxe, tilenumbercomp, mineable=False, requirements=None):
+		def __init__(self, x, y, width, height, tilemap, tilenumbers, hitboxe, tilenumbercomp, mineable=False, tool=None, force=0):
 			self.id = 2
 			self.sprite = Surface((25, 25))
 			self.sprite.blit(tilenumbercomp[0][tilenumbers[0]], (0, 0))
@@ -170,9 +172,10 @@ class tilemap():
 			self.sprite.blit(tilenumbercomp[2][tilenumbers[2]], (0, 12))
 			self.sprite.blit(tilenumbercomp[3][tilenumbers[3]], (12, 12))
 			self.sprite = transform.scale(self.sprite, (width, height))
-			super().__init__(x, y, width, height, tilemap, 0, hitboxe, mineable, requirements)
+			super().__init__(x, y, width, height, tilemap, 0, hitboxe, mineable, tool, force)
 		
 		def draw(self):
+			global sam
 			self.update()
 			sam.blitwith(self.tilemapx, self.tilemapy, self.sprite)
 
@@ -189,11 +192,11 @@ class tilemap():
 			room.append([])
 			for j in range(len(map[i])):
 				if map[i][j][1][2] == 0:
-					room[i].append(self.block(map[i][j][0][0], map[i][j][0][1], self.width, self.height, self.tilemap, map[i][j][1][0], map[i][j][1][1]))
+					room[i].append(self.block(map[i][j][0][0], map[i][j][0][1], self.width, self.height, self.tilemap, map[i][j][1][0], map[i][j][1][1], mineable=map[i][j][1][3][0], tool=map[i][j][1][3][2], force=map[i][j][1][3][1]))
 				elif map[i][j][1][2] == 1:
-					room[i].append(self.door(map[i][j][0][0], map[i][j][0][1], self.width, self.height, self.tilemap, map[i][j][1][0], map[i][j][1][1], map[i][j][1][3]))
+					room[i].append(self.door(map[i][j][0][0], map[i][j][0][1], self.width, self.height, self.tilemap, map[i][j][1][0], map[i][j][1][1], map[i][j][1][4], mineable=map[i][j][1][3][0], tool=map[i][j][1][3][2], force=map[i][j][1][3][1]))
 				elif map[i][j][1][2] == 2:
-					room[i].append(self.ground(map[i][j][0][0], map[i][j][0][1], self.width, self.height, self.tilemap, map[i][j][2], map[i][j][1][1], groundsprites if map[i][j][1][0] == "ground" else mosssprites if map[i][j][1][0] == "moss" else []))	 
+					room[i].append(self.ground(map[i][j][0][0], map[i][j][0][1], self.width, self.height, self.tilemap, map[i][j][2], map[i][j][1][1], groundsprites if map[i][j][1][0] == "ground" else mosssprites if map[i][j][1][0] == "moss" else [], tool=map[i][j][1][3][2], force=map[i][j][1][3][1]))	 
 		return room
 
 class NPC(hitbox):
@@ -475,7 +478,7 @@ for i in range(len(purplestonebackgrounds)):
 
 maintextbox = textbox(62, 500-150, 500-124, 100, fonte, (0,0,0), (255, 255, 255), (150, 150, 150))
 sam = Camera(0, 0)
-itemsprites = Spritesheet("animations/rubies.png", 17, 3, 9, 9, 18, 18, 1, 1).frames
+itemsprites = Spritesheet("animations/rubies.png", 17, 4, 9, 9, 18, 18, 1, 1).frames
 
 tilemape = tilemap("Sprite-0004.png", 4, 8, 25, 25, 50, 50, 0, 0)
 groundsprites = [
@@ -522,7 +525,7 @@ settingstextboxes = [
 
 settingsliders[0].setvalue(30)
 
-inventory = [47, None, None, None, None, None, None, None, None, None]
+inventory = [None,None,None,None, None, None, None, None, None, None]
 itemselected = 0
 names = [i.replace("⌂", " ") for i in open("item/liberte", 'r').read().replace("/ ", "⌂").split(" ")]
 Items = {i: [itemsprites[i], names[i]] for i in range(len(itemsprites))}
@@ -542,6 +545,9 @@ while ran:
 	if indexroom == 1:
 		for i in purplestonebackgrounds:
 			sam.blitwith(i[1][0], i[1][1], i[0])
+	for i in rooms[indexroom]:
+		if i.force <= 0 and i.minable:
+			del rooms[indexroom][rooms[indexroom].index(i)]
 	for i in rooms[indexroom]:
 		i.draw()
 
@@ -567,7 +573,12 @@ while ran:
 					y = (y + sam["y"])//50
 					for i in rooms[indexroom]:
 						if x == i.tilemapx//50 and y == i.tilemapy//50:
-							pass
+							if inventory[itemselected] in [list(range(22, 27)), list(range(51, 56)), list(range(27, 32)), list(range(32, 37))][i.tool]:
+								if inventory[itemselected] in [51,32,27,22]:
+									i.force -=1
+								else:
+									pass
+								#TODO todo todotodotodotodo todoooooooo todododo
 		if e.type == MOUSEWHEEL:
 			if not ismenue:
 				if e.y > 0:
@@ -623,7 +634,7 @@ while ran:
 		for i in range(10):	
 			window.blit(inventarslotselected if itemselected == i else inventarslot, (27*i+4, 4))
 			if inventory[i] != None:
-				window.blit(Items[inventory[i]][0], (36*i+4+5, 4+6))
+				window.blit(Items[inventory[i]][0], (27*i+4+5, 4+6))
 		window.blit(menubutton, (27*10+6, 4))
 		if mouse.get_pos()[0] < 276 and mouse.get_pos()[1] < 35 and mouse.get_pos()[0] > 4 and mouse.get_pos()[1] > 4:
 			if inventory[(mouse.get_pos()[0]-4)//27 if (mouse.get_pos()[0]-4)//27 < 10 else 0] != None:

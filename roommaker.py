@@ -222,12 +222,27 @@ def selecte():
     global preset, selectedpresetindex
     preset[selectedpresetindex] = 4
     increaseselect()
+def increaseforce():
+    global force
+    force+=1
+def decreaseforce():
+    global force
+    force-=1
+def nexttool():
+    global tool
+    tool = (tool + 1) % 4
+def prevtool():
+    global tool
+    if tool > 0:
+        tool-=1
+    else:
+        tool=3
 
 # Initialize pygame
 init()
 
 # Set up display
-ww, wh = 500, 600
+ww, wh = 600, 600
 window = display.set_mode((ww, wh))
 display.set_caption("Room Maker")
 tilemape = Spritesheet("Sprite-0004.png", 4, 8, 25, 25, 50, 50, 0, 0)
@@ -242,10 +257,18 @@ buttons = [
             dropdown(270, 10, 100, 35, ["block", "door", "ground"], 30),
             checkbox(380, 10, 20, 35, ""),
             button(480, 10, 15, 35, ">", spriteforward),
-            button(405, 10, 15, 35, "<", spriteback)
+            button(405, 10, 15, 35, "<", spriteback),
+            checkbox(500, 10, 20, 35, "mine?")
           ]
-
+buttons[9].command()
 textbox1 = textbox(140, 10, 60, 35)
+
+mineablebuttons = [
+                    button(500, 55, 15, 35, "<", decreaseforce),
+                    button(580, 55, 15, 35, ">", increaseforce),
+                    button(500, 95, 15, 35, "<", prevtool),
+                    button(580, 95, 15, 35, ">", nexttool)
+                   ]
 
 doorbuttons = [
                 button(365, 54, 15, 35, ">", roomtoforward),
@@ -263,6 +286,9 @@ preset = [0,0,0,0]
 selectedpresetindex = 0
 conf = ""
 doorbuttonstextbox = textbox(295, 54, 60, 35)
+forcetrextbox = textbox(520, 55, 55, 35)
+tooltextbox = textbox(520, 95, 55, 35)
+tools = ["pickaxe", "axe", "shovel", "hoe"]
 
 groundsprites = [
 				Spritesheet("animations/dirtparts UL.png", 5, 1, 12, 12, 12, 12, 1, 1).frames,
@@ -287,6 +313,8 @@ hitbox = True
 spritee = 0
 blocktype = "block"
 roomto = 0
+force = 0
+tool = 0
 
 # Main loop
 running = True
@@ -318,7 +346,8 @@ while running:
     for j in [block(i[0][0], i[0][1] + 2, 50, 50, i[1][0], tilemape) if i[1][2] != 2 else ground(i[0][0], i[0][1] +2, 50, 50, i[2], i[1][0]) for i in map_data[roomindex]]:
         j.draw()
 
-    draw.rect(window, (255, 255, 255), (0, 0, ww, 99))  # Draw the top bar
+    draw.rect(window, (255, 255, 255), (0, 0, ww, 99))
+    draw.rect(window, (255, 255, 255), (ww-100, 0, 100, wh))
     
     if blocktype == "door":
         doorbuttonstextbox.draw(str(roomto+1))
@@ -342,6 +371,11 @@ while running:
             window.blit(transform.scale(mosssprites[selectedpresetindex][3], (24 if selectedpresetindex %2 == 0 else 26, 24 if selectedpresetindex//2<1 else 26)), (groundbuttons[4].rect.x, groundbuttons[4].rect.y))
             window.blit(transform.scale(mosssprites[selectedpresetindex][4], (12 if selectedpresetindex %2 == 0 else 13, 12 if selectedpresetindex//2<1 else 13)), (groundbuttons[5].rect.x, groundbuttons[5].rect.y))            
     conf = groundbuttons[0].options[groundbuttons[0].selected]
+    if buttons[9].checked:
+        for b in mineablebuttons:
+            b.draw()
+        forcetrextbox.draw(f"{force} F")
+        tooltextbox.draw(f"{tools[tool]}")
 
     for b in buttons:
         b.draw()
@@ -359,7 +393,7 @@ while running:
                 mode = not mode
         if e.type == MOUSEBUTTONDOWN:
             if e.button == 1:
-                if mouse.get_pos()[1] > 100:
+                if mouse.get_pos()[1] > 100 and mouse.get_pos()[0]<500:
                     x, y = mouse.get_pos()
                     x = (x + camerax) // 50
                     y = (y + cameray - 100) // 50
@@ -370,11 +404,11 @@ while running:
                     else:
                         match blocktype:
                             case "block":
-                                map_data[roomindex].append([[x, y], [spritee, hitbox, 0]])
+                                map_data[roomindex].append([[x, y], [spritee, hitbox, 0, [buttons[9].checked, force, tool]]])
                             case "door":
-                                map_data[roomindex].append([[x, y], [spritee, hitbox, 1, roomto]])
+                                map_data[roomindex].append([[x, y], [spritee, hitbox, 1, [buttons[9].checked, force, tool], roomto]])
                             case "ground":
-                                map_data[roomindex].append([[x, y], [conf, hitbox, 2], preset.copy()])
+                                map_data[roomindex].append([[x, y], [conf, hitbox, 2, [buttons[9].checked, force, tool]], preset.copy()])
                 else:
                     for b in buttons:
                         if b.hovers():
@@ -386,7 +420,11 @@ while running:
                     if blocktype == "ground":
                         for b in groundbuttons:
                             if b.hovers():
-                                b.command()             
+                                b.command()
+                    if buttons[9].checked:
+                        for b in mineablebuttons:
+                            if b.hovers():
+                                b.command()
 
     keys = key.get_pressed()
     if keys[K_LEFT]:
