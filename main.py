@@ -465,12 +465,12 @@ villager = NPC(1412, 1767, villager_infosheets['sr'], villager_infosheets['sl'],
 	            player_infosheets['wl'], 0)
 background = transform.scale(image.load("animations/sky.jpg"), (500, 500))
 cavebackgrounds = [[Surface(((15+1)*50, 2*50)), (7*50, 35*50)], [Surface((8*50, 50)), (11*50, 34*50)]]
-purplestonebackgrounds = [[Surface((10*50, 5*50)), (30*50, 30*50)]]
 for i in range(len(cavebackgrounds)):
 	for j in range(int(cavebackgrounds[i][0].get_width()//500+1 - (cavebackgrounds[i][0].get_width()//500+1) % 1) if cavebackgrounds[i][0].get_width()/500 % 500 > 0 else int(cavebackgrounds[i][0].get_width()/500 - (cavebackgrounds[i][0].get_width()/500) % 1)):
 		for g in range(int(cavebackgrounds[i][0].get_height()//500+1 - (cavebackgrounds[i][0].get_height()//500+1) % 1) if cavebackgrounds[i][0].get_height()/500 % 500 > 0 else int(cavebackgrounds[i][0].get_height()/500 - (cavebackgrounds[i][0].get_height()/500) % 1)):
 			cavebackgrounds[i][0].blit(transform.scale(image.load("animations/cave.png"), (500, 500)), (j*500,g*5000))
 
+purplestonebackgrounds = [[Surface((10*50, 5*50)), (30*50, 30*50)]]
 for i in range(len(purplestonebackgrounds)):
 	for j in range(int(purplestonebackgrounds[i][0].get_width()//500+1 - (purplestonebackgrounds[i][0].get_width()//500+1) % 1) if purplestonebackgrounds[i][0].get_width()/500 % 500 > 0 else int(purplestonebackgrounds[i][0].get_width()/500 - (purplestonebackgrounds[i][0].get_width()/500) % 1)):
 		for g in range(int(purplestonebackgrounds[i][0].get_height()//500+1 - (purplestonebackgrounds[i][0].get_height()//500+1) % 1) if purplestonebackgrounds[i][0].get_height()/500 % 500 > 0 else int(purplestonebackgrounds[i][0].get_height()/500 - (purplestonebackgrounds[i][0].get_height()/500) % 1)):
@@ -525,7 +525,7 @@ settingstextboxes = [
 
 settingsliders[0].setvalue(30)
 
-inventory = [None,None,None,None, None, None, None, None, None, None]
+inventory = [53, None, None, None, None, None, None, None, None, None]
 itemselected = 0
 names = [i.replace("⌂", " ") for i in open("item/liberte", 'r').read().replace("/ ", "⌂").split(" ")]
 Items = {i: [itemsprites[i], names[i]] for i in range(len(itemsprites))}
@@ -576,8 +576,15 @@ while ran:
 							if inventory[itemselected] in [list(range(22, 27)), list(range(51, 56)), list(range(27, 32)), list(range(32, 37))][i.tool]:
 								if inventory[itemselected] in [51,32,27,22]:
 									i.force -=1
-								else:
-									pass
+								elif inventory[itemselected] in [52,33,28,23]:
+									i.force -=2
+								elif inventory[itemselected] in [53,34,29,24]:
+									i.force -=3.5
+								elif inventory[itemselected] in [54,35,30,25]:
+									i.force -=0.5
+								elif inventory[itemselected] in [55,36,31,26]:
+									i.force -=0.25
+								print(i.force)
 								#TODO todo todotodotodotodo todoooooooo todododo
 		if e.type == MOUSEWHEEL:
 			if not ismenue:
