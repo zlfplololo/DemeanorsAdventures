@@ -205,7 +205,7 @@ def remove_room():
 
 def spriteforward():
     global spritee
-    if spritee < len(tilemape.frames) - 1:
+    if spritee < len(tilemape.frames if blocktype != "bckgrnd" else [1,1]) - 1:
         spritee += 1
 
 def spriteback():
