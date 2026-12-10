@@ -416,6 +416,18 @@ def asembleinfosheet(rules, state, sprites, tw, th):
 			case "flip":
 				return [transform.scale(assemble(rules, state, i, sprites),(tw,th)) for i in range(len(rules["pos"][rules["pos"][state].split(" ")[2]]))]
 
+def assemblebackground(imagename, backgrounds): #[[surface, []] ...]
+	bcgimg = image.load(imagename)
+	for i in range(len(backgrounds)):
+		quickswitch(backgrounds[i])
+		for j in range(int(backgrounds[i][0].get_width()//500+1) if backgrounds[i][0].get_width()/500 % 500 > 0 else int(backgrounds[i][0].get_width()//500 )):
+			for g in range(int(backgrounds[i][0].get_height()//500+1) if backgrounds[i][0].get_height()/500 % 500 > 0 else int(backgrounds[i][0].get_height()//500)):
+				backgrounds[i][0].blit(transform.scale(bcgimg, (500, 500)), (j*500,g*500))
+	return backgrounds
+
+def quickswitch(background):
+	background[0] = Surface(background[0])
+
 def unpause():
 	global ismenue, issettings
 	ismenue = False
@@ -463,18 +475,21 @@ player = Player(250, 250, player_infosheets['sr'], player_infosheets['sl'], play
 	            player_infosheets['wl'], 1)
 villager = NPC(1412, 1767, villager_infosheets['sr'], villager_infosheets['sl'], player_infosheets['wr'],
 	            player_infosheets['wl'], 0)
-background = transform.scale(image.load("animations/sky.jpg"), (500, 500))
-cavebackgrounds = [[Surface(((15+1)*50, 2*50)), (7*50, 35*50)], [Surface((8*50, 50)), (11*50, 34*50)]]
-for i in range(len(cavebackgrounds)):
-	for j in range(int(cavebackgrounds[i][0].get_width()//500+1 - (cavebackgrounds[i][0].get_width()//500+1) % 1) if cavebackgrounds[i][0].get_width()/500 % 500 > 0 else int(cavebackgrounds[i][0].get_width()/500 - (cavebackgrounds[i][0].get_width()/500) % 1)):
-		for g in range(int(cavebackgrounds[i][0].get_height()//500+1 - (cavebackgrounds[i][0].get_height()//500+1) % 1) if cavebackgrounds[i][0].get_height()/500 % 500 > 0 else int(cavebackgrounds[i][0].get_height()/500 - (cavebackgrounds[i][0].get_height()/500) % 1)):
-			cavebackgrounds[i][0].blit(transform.scale(image.load("animations/cave.png"), (500, 500)), (j*500,g*5000))
+backgroundsky = transform.scale(image.load("animations/sky.jpg"), (500, 500))
+backgroundlamp = transform.scale(image.load("animations/room.png"), (500, 500))
+backgroundlamp.fill((50, 50, 50), special_flags=BLEND_MULT)
+backgroundsraw = load("backgrounds.json")
+backgrounds = []
 
-purplestonebackgrounds = [[Surface((10*50, 5*50)), (30*50, 30*50)]]
-for i in range(len(purplestonebackgrounds)):
-	for j in range(int(purplestonebackgrounds[i][0].get_width()//500+1 - (purplestonebackgrounds[i][0].get_width()//500+1) % 1) if purplestonebackgrounds[i][0].get_width()/500 % 500 > 0 else int(purplestonebackgrounds[i][0].get_width()/500 - (purplestonebackgrounds[i][0].get_width()/500) % 1)):
-		for g in range(int(purplestonebackgrounds[i][0].get_height()//500+1 - (purplestonebackgrounds[i][0].get_height()//500+1) % 1) if purplestonebackgrounds[i][0].get_height()/500 % 500 > 0 else int(purplestonebackgrounds[i][0].get_height()/500 - (purplestonebackgrounds[i][0].get_height()/500) % 1)):
-			purplestonebackgrounds[i][0].blit(transform.scale(image.load("animations/purplestone.png"), (500, 500)), (j*500,g*500))
+for i in range(len(backgroundsraw)):
+	backgrounds.append([])
+	for j in range(len(backgroundsraw[i])):
+		for g in backgroundsraw[i][j]["coordinates"]:
+			g[0][0] *= 50
+			g[0][1] *= 50
+			g[1][0] *= 50
+			g[1][1] *= 50
+		backgrounds[i] = backgrounds[i]+assemblebackground(backgroundsraw[i][j]["image"], backgroundsraw[i][j]["coordinates"])
 
 maintextbox = textbox(62, 500-150, 500-124, 100, fonte, (0,0,0), (255, 255, 255), (150, 150, 150))
 sam = Camera(0, 0)
@@ -538,18 +553,20 @@ Clock = time.Clock()
 while ran:
 	q=+1
 	window.fill((255, 255, 255))
-	window.blit(background, (0,0))
-	if indexroom == 0:
-		for i in cavebackgrounds:
-			sam.blitwith(i[1][0], i[1][1], i[0])
-	if indexroom == 1:
-		for i in purplestonebackgrounds:
-			sam.blitwith(i[1][0], i[1][1], i[0])
+	match indexroom:
+		case 0:
+			window.blit(backgroundsky, (0,0))
+		case 1:
+			window.blit(backgroundlamp, (0,0))
+	for i in backgrounds[indexroom]:
+		sam.blitwith(i[1][0], i[1][1], i[0])
 	for i in rooms[indexroom]:
 		if i.force <= 0 and i.minable:
 			del rooms[indexroom][rooms[indexroom].index(i)]
 	for i in rooms[indexroom]:
 		i.draw()
+	if indexroom == 1:
+		window.fill((255//3, 255//3, 200//3 ,10), special_flags=BLEND_MULT)
 
 	for e in event.get():
 		if e.type == QUIT:
@@ -650,7 +667,7 @@ while ran:
 				texttodisplay = "Empty Slot"
 			text = fonte.render(texttodisplay, False, (255, 255, 255))
 			window.blit(text, (4, 30))
-		#ddmaintextbox.draw("Ugh, where am i?", "Demeanor")
+		#maintextbox.draw("Ugh, where am i?", "Demeanor")
 
 	if not ismenue:
 		player.incrementCounter(0.1)

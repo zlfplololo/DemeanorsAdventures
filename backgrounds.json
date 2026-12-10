@@ -1,0 +1,50 @@
+[
+    [
+        {
+            "image": "animations/cave.png",
+            "coordinates": [
+                [
+                    [
+                        16,
+                        2
+                    ],
+                    [
+                        7,
+                        35
+                    ]
+                ],
+                [
+                    [
+                        8,
+                        1
+                    ],
+                    [
+                        11,
+                        34
+                    ]
+                ]
+            ]
+        },
+        {
+            "image": "animations/purplestone.png",
+            "coordinates": []
+        }
+    ],
+    [
+        {
+            "image": "animations/purplestone.png",
+            "coordinates": [
+                [
+                    [
+                        10,
+                        5
+                    ],
+                    [
+                        30,
+                        30
+                    ]
+                ]
+            ]
+        }
+    ]
+]

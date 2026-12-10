@@ -144,9 +144,34 @@ class checkbox:
     def command(self):
         self.checked = not self.checked
 
+def assemblebackground(imagename, backgrounds): #[[surface, []] ...]
+    bcgimg = image.load(imagename)
+    for i in range(len(backgrounds)):
+        quickswitch(backgrounds[i])
+        for j in range(int(backgrounds[i][0].get_width()//500+1) if backgrounds[i][0].get_width()/500 % 500 > 0 else int(backgrounds[i][0].get_width()//500 )):
+            for g in range(int(backgrounds[i][0].get_height()//500+1) if backgrounds[i][0].get_height()/500 % 500 > 0 else int(backgrounds[i][0].get_height()//500)):
+                backgrounds[i][0].blit(transform.scale(bcgimg, (500, 500)), (j*500,g*500))
+    return backgrounds
+
+def quickswitch(background):
+	background[0] = Surface(background[0])
+
+def assembleall(backgroundsraw, backgrounds):
+    backgrounds.clear()
+    for i in range(len(backgroundsraw)):
+        backgrounds.append([])
+        for j in range(len(backgroundsraw[i])):
+            scaled = [[[v * 50 for v in pair] for pair in g]
+                        for g in backgroundsraw[i][j]["coordinates"]]
+            backgrounds[i] = backgrounds[i]+assemblebackground(backgroundsraw[i][j]["image"], scaled)
+
 def save(filename, levels):
     with open(filename, "w") as f:
         f.write(js.dumps(levels, indent=4))
+
+def saveall():
+    save("rooms.json", map_data)
+    save("backgrounds.json", backgroundsraw)
 
 def load(filename):
     try:
@@ -248,13 +273,18 @@ display.set_caption("Room Maker")
 tilemape = Spritesheet("Sprite-0004.png", 4, 8, 25, 25, 50, 50, 0, 0)
 map_data = load("rooms.json")
 roomindex = 0
+
+backgroundsraw = load("backgrounds.json")
+backgrounds = []
+assembleall(backgroundsraw, backgrounds)
+
 buttons = [
-            button(10, 10, 60, 79, "save", lambda: save("rooms.json", map_data)),
+            button(10, 10, 60, 79, "save", saveall),
             button(80, 10, 50, 35, "<", back),
             button(210, 10, 50, 35, ">", forward),
             button(80, 54, 85, 35, "-", remove_room),
             button(175, 54, 85, 35, "+", add_room),
-            dropdown(270, 10, 100, 35, ["block", "door", "ground"], 30),
+            dropdown(270, 10, 100, 35, ["block", "door", "ground", "bckgrnd"], 30),
             checkbox(380, 10, 20, 35, ""),
             button(480, 10, 15, 35, ">", spriteforward),
             button(405, 10, 15, 35, "<", spriteback),
@@ -309,6 +339,9 @@ camerax = 0
 cameray = 0
 speed = 5
 
+bkgtoggle = False
+bkgpos1 = [0,0]
+
 hitbox = True
 spritee = 0
 blocktype = "block"
@@ -333,15 +366,18 @@ while running:
         blocksurfaceground.blit(mosssprites[1][preset[1]], (12, 0))
         blocksurfaceground.blit(mosssprites[2][preset[2]], (0, 12))
         blocksurfaceground.blit(mosssprites[3][preset[3]], (12, 12))
-    for i in range(ww-100 // 50):
+    for i in range((ww) // 50):
         draw.line(window, (255, 255, 255), (i * 50 - camerax % 50, 0), (i * 50 - camerax % 50, wh))
     draw.line(window, (255, 255, 255), (ww-1, 0), (ww-1, wh))
-    for i in range(wh-200 // 50):
+    for i in range((wh) // 50 +1):
         draw.line(window, (255, 255, 255), (0, i * 50 - cameray % 50), (ww, i * 50 - cameray % 50))
     draw.line(window, (255, 255, 255), (0, wh-1), (ww, wh-1))
 
     draw.line(window, (255, 255, 255), (250 - camerax, 0 - cameray +100), (250 - camerax, wh - cameray), 5)
     draw.line(window, (255, 255, 255), (0 - camerax, 250 - cameray +100), (ww - camerax, 250 - cameray +100), 5) 
+
+    for i in backgrounds[roomindex]:
+        window.blit(i[0], (i[1][0] - camerax, i[1][1] - cameray +100))
 
     for j in [block(i[0][0], i[0][1] + 2, 50, 50, i[1][0], tilemape) if i[1][2] != 2 else ground(i[0][0], i[0][1] +2, 50, 50, i[2], i[1][0]) for i in map_data[roomindex]]:
         j.draw()
@@ -380,8 +416,10 @@ while running:
     for b in buttons:
         b.draw()
     textbox1.draw(str(roomindex+1))
-    if blocktype != "ground":
+    if blocktype != "ground" and blocktype != "bckgrnd":
         window.blit(tilemape.frames[spritee], (425, 10))  # Draw the selected sprite
+    elif blocktype == "bckgrnd":
+        window.blit(transform.scale(image.load(["animations/cave.png", "animations/purplestone.png"][spritee]), (50, 50)), (425, 10))
     else:
         window.blit(transform.scale(blocksurfaceground, (50, 50)), (425, 10))
 
@@ -393,15 +431,22 @@ while running:
                 mode = not mode
         if e.type == MOUSEBUTTONDOWN:
             if e.button == 1:
-                if mouse.get_pos()[1] > 100 and mouse.get_pos()[0]<500:
+                if mouse.get_pos()[1] > 100 and mouse.get_pos()[0]<500 and not buttons[5].active:
                     x, y = mouse.get_pos()
                     x = (x + camerax) // 50
                     y = (y + cameray - 100) // 50
+                    truthe = False
                     for i in map_data[roomindex]:
                         if i[0][0] == x and i[0][1] == y:
                             map_data[roomindex].remove(i)
-                            break
-                    else:
+                            truthe = True
+                    for i in backgroundsraw[roomindex]:
+                        for j in i["coordinates"]:
+                            if j[1][0] == x and j[1][1] == y:
+                                i["coordinates"].remove(j)
+                                truthe = True
+                                assembleall(backgroundsraw, backgrounds)
+                    if not truthe:
                         match blocktype:
                             case "block":
                                 map_data[roomindex].append([[x, y], [spritee, hitbox, 0, [buttons[9].checked, force, tool]]])
@@ -409,6 +454,21 @@ while running:
                                 map_data[roomindex].append([[x, y], [spritee, hitbox, 1, [buttons[9].checked, force, tool], roomto]])
                             case "ground":
                                 map_data[roomindex].append([[x, y], [conf, hitbox, 2, [buttons[9].checked, force, tool]], preset.copy()])
+                            case "bckgrnd":
+                                if not bkgtoggle:
+                                    bkgpos1 = [x,y]
+                                else:
+                                    backgroundimgname = ["animations/cave.png", "animations/purplestone.png"][spritee]
+                                    cond = True
+                                    for i in backgroundsraw[roomindex]:
+                                        if i["image"] == backgroundimgname:
+                                            i["coordinates"].append([[x-bkgpos1[0]+1, y-bkgpos1[1]+1], bkgpos1])
+                                            cond = False
+                                    if cond:
+                                        backgroundsraw[roomindex].append({"image": backgroundimgname, "coordinates":[[[x-bkgpos1[0]+1, y-bkgpos1[1]+1], bkgpos1]]})
+                                    assembleall(backgroundsraw, backgrounds)
+                                bkgtoggle = not bkgtoggle
+
                 else:
                     for b in buttons:
                         if b.hovers():
